@@ -15,6 +15,6 @@ jobs:
           find . -path ./.git -prune -o -name "*.sh" -print0 | xargs -0 -n1 bash -n
       - name: ShellCheck
         run: |
-          find . -path ./.git -prune -o -name "*.sh" -print0 | xargs -0 -n1 shellcheck
+          find . -path ./.git -prune -o -name "*.sh" -print0 | xargs -0 shellcheck -x
       - name: Test
         run: bash tests/runtests.sh
