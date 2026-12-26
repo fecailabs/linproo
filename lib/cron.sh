@@ -64,16 +64,18 @@ lp_cron_scan_file() {
 }
 
 lp_scan_cron() {
-	local root f
+	local root crontab crond f
 	root=$(lp_resolve_root)
+	crontab=$(lp_join_root /etc/crontab)
+	crond=$(lp_join_root /etc/cron.d)
 	local -a files=()
-	if [ -f "$root/etc/crontab" ]; then
-		files+=("$root/etc/crontab")
+	if [ -f "$crontab" ]; then
+		files+=("$crontab")
 	fi
-	if [ -d "$root/etc/cron.d" ]; then
+	if [ -d "$crond" ]; then
 		while IFS= read -r f; do
 			files+=("$f")
-		done < <(find "$root/etc/cron.d" -maxdepth 1 -type f -print 2>/dev/null | sort)
+		done < <(find "$crond" -maxdepth 1 -type f -print 2>/dev/null | sort)
 	fi
 	if [ ${#files[@]} -eq 0 ]; then
 		lp_note cron "No cron configuration files found" "root=$root"

@@ -87,9 +87,21 @@ lp_under_root() {
 	fi
 }
 
-lp_prune_args() {
-	local root proc
+lp_join_root() {
+	local rel=$1 root
 	root=$(lp_resolve_root)
+	if [ "$root" = "/" ]; then
+		printf '%s\n' "$rel"
+	else
+		printf '%s\n' "$root$rel"
+	fi
+}
+
+lp_prune_args() {
+	local proc
 	proc=$(lp_resolve_proc)
-	printf '%s\0' "(" -path "$proc" -o -path "$root/sys" -o -path "$root/dev" -o -path "$root/run" ")" -prune -o
+	printf '%s\0' "(" -path "$proc" \
+		-o -path "$(lp_join_root /sys)" \
+		-o -path "$(lp_join_root /dev)" \
+		-o -path "$(lp_join_root /run)" ")" -prune -o
 }

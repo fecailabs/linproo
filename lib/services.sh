@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 
 lp_scan_services() {
-	local root passwd u i count nologin_count locked_count
-	root=$(lp_resolve_root)
-	passwd="$root/etc/passwd"
+	local passwd u i count nologin_count locked_count
+	passwd=$(lp_join_root /etc/passwd)
 	if [ ! -r "$passwd" ]; then
 		lp_note services "passwd file is not readable" "path=$passwd"
 	else
