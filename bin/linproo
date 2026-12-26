@@ -12,6 +12,7 @@ LP_MODES=(suid cron path caps services kernel worldwrite)
 . "$BASE_DIR/lib/output.sh"
 . "$BASE_DIR/lib/suid.sh"
 . "$BASE_DIR/lib/cron.sh"
+. "$BASE_DIR/lib/pathwalk.sh"
 
 
 usage() {
