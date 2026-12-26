@@ -28,7 +28,7 @@ lp_resolve_shadow() {
 }
 
 lp_sev_rank() {
-	case $1 in
+	case ${1,,} in
 		low) printf '1\n' ;;
 		medium) printf '2\n' ;;
 		high) printf '3\n' ;;
