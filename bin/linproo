@@ -1,0 +1,185 @@
+#!/bin/bash
+
+BASE_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+
+LC_ALL=C
+export LC_ALL
+
+LP_VERSION="0.1.0"
+LP_MODES=(suid cron path caps services kernel worldwrite)
+
+. "$BASE_DIR/lib/common.sh"
+. "$BASE_DIR/lib/output.sh"
+
+
+usage() {
+	cat <<'USAGE'
+linproo - Linux privilege escalation enumerator
+
+Usage:
+  linproo [MODE...] [OPTIONS]
+
+Modes:
+  all         run every scan section
+  suid        setuid and setgid binaries checked against a benign allowlist
+  cron        /etc/crontab and /etc/cron.d writable-path and wildcard checks
+  path        PATH entry hygiene (writable, ownership, dot and relative entries)
+  caps        file capabilities discovered via getcap
+  services    passwd UID 0 accounts, disabled shells and shadow password checks
+  kernel      running kernel release matched against known families
+  worldwrite  world-writable files, system paths flagged high
+
+Options:
+  --root DIR      scan target root (default /)
+  --proc DIR      proc mount point used for pruning and kernel reads (default /proc)
+  --path PATH     PATH override for the path section (default environment PATH)
+  --kernel VER    kernel release override for the kernel section
+  --shadow FILE   shadow-like file for the services section
+  --json          emit findings as a single JSON document
+  --severity L    minimum severity to report: low, medium or high
+  -q, --quiet     suppress diagnostic output on stderr
+  -h, --help      show this help
+  -V, --version   print version
+
+Findings use the line format SEVERITY|SECTION|TITLE|EVIDENCE.
+
+linproo is for authorised security assessments only. Run it against systems
+you own or are explicitly permitted to assess.
+USAGE
+}
+
+version() {
+	printf 'linproo %s\n' "$LP_VERSION"
+}
+
+die() {
+	printf 'linproo: %s\n' "$1" >&2
+	exit 2
+}
+
+LP_MODES_TO_RUN=()
+
+while [ $# -gt 0 ]; do
+	case $1 in
+		all)
+			LP_MODES_TO_RUN+=("all")
+			;;
+		suid|cron|path|caps|services|kernel|worldwrite)
+			LP_MODES_TO_RUN+=("$1")
+			;;
+		--root)
+			[ $# -ge 2 ] || die "option $1 requires an argument"
+			LP_ROOT=$2
+			shift
+			;;
+		--proc)
+			[ $# -ge 2 ] || die "option $1 requires an argument"
+			LP_PROC=$2
+			shift
+			;;
+		--path)
+			[ $# -ge 2 ] || die "option $1 requires an argument"
+			LP_PATH_OVERRIDE=$2
+			shift
+			;;
+		--kernel)
+			[ $# -ge 2 ] || die "option $1 requires an argument"
+			LP_KERNEL_OVERRIDE=$2
+			shift
+			;;
+		--shadow)
+			[ $# -ge 2 ] || die "option $1 requires an argument"
+			LP_SHADOW=$2
+			shift
+			;;
+		--json)
+			LP_JSON=1
+			;;
+		--severity)
+			[ $# -ge 2 ] || die "option $1 requires an argument"
+			LP_MIN_SEVERITY=$2
+			shift
+			;;
+		-q|--quiet)
+			LP_QUIET=1
+			;;
+		-h|--help)
+			usage
+			exit 0
+			;;
+		-V|--version)
+			version
+			exit 0
+			;;
+		*)
+			die "unknown argument: $1 (try --help)"
+			;;
+	esac
+	shift
+done
+
+case ${LP_MIN_SEVERITY,,} in
+	low|medium|high) LP_MIN_SEVERITY=${LP_MIN_SEVERITY,,} ;;
+	*) die "invalid severity: $LP_MIN_SEVERITY (expected low, medium or high)" ;;
+esac
+
+if [ -n "$LP_ROOT" ]; then
+	LP_ROOT=${LP_ROOT%/}
+	[ -d "$LP_ROOT" ] || die "root directory does not exist: $LP_ROOT"
+fi
+
+if [ -n "$LP_PROC" ]; then
+	LP_PROC=${LP_PROC%/}
+fi
+
+if [ -n "$LP_SHADOW" ] && [ ! -r "$LP_SHADOW" ]; then
+	die "shadow file is not readable: $LP_SHADOW"
+fi
+
+if [ ${#LP_MODES_TO_RUN[@]} -eq 0 ]; then
+	usage >&2
+	exit 2
+fi
+
+declare -a LP_SECTIONS=()
+
+for mode in "${LP_MODES_TO_RUN[@]}"; do
+	if [ "$mode" = "all" ]; then
+		for section in "${LP_MODES[@]}"; do
+			LP_SECTIONS+=("$section")
+		done
+	else
+		LP_SECTIONS+=("$mode")
+	fi
+done
+
+declare -a LP_UNIQUE=()
+seen_sections=" "
+for section in "${LP_SECTIONS[@]}"; do
+	if [[ "$seen_sections" != *" $section "* ]]; then
+		LP_UNIQUE+=("$section")
+		seen_sections+=" $section "
+	fi
+done
+LP_SECTIONS=("${LP_UNIQUE[@]}")
+
+lp_init_root_owner
+
+label=$(printf '%s,' "${LP_SECTIONS[@]}")
+label=${label%,}
+
+lp_diag "linproo $LP_VERSION scanning root $(lp_resolve_root)"
+
+status=0
+for section in "${LP_SECTIONS[@]}"; do
+	fn="lp_scan_$section"
+	if declare -F "$fn" >/dev/null 2>&1; then
+		"$fn" || status=1
+	else
+		printf 'linproo: section not implemented: %s\n' "$section" >&2
+		status=1
+	fi
+done
+
+lp_output_finish "$label"
+exit $status
