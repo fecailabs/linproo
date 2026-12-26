@@ -1,6 +1,10 @@
 #!/bin/bash
 
-BASE_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+SELF_DIR=${BASH_SOURCE[0]%/*}
+if [ "$SELF_DIR" = "${BASH_SOURCE[0]}" ]; then
+	SELF_DIR=.
+fi
+BASE_DIR=$(cd -- "$SELF_DIR/.." && pwd -P)
 
 LC_ALL=C
 export LC_ALL
@@ -13,6 +17,7 @@ LP_MODES=(suid cron path caps services kernel worldwrite)
 . "$BASE_DIR/lib/suid.sh"
 . "$BASE_DIR/lib/cron.sh"
 . "$BASE_DIR/lib/pathwalk.sh"
+. "$BASE_DIR/lib/caps.sh"
 
 
 usage() {
