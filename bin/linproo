@@ -174,9 +174,18 @@ for section in "${LP_SECTIONS[@]}"; do
 done
 LP_SECTIONS=("${LP_UNIQUE[@]}")
 
+declare -a LP_LABELS=()
+seen_labels=" "
+for mode in "${LP_MODES_TO_RUN[@]}"; do
+	if [[ "$seen_labels" != *" $mode "* ]]; then
+		LP_LABELS+=("$mode")
+		seen_labels+=" $mode "
+	fi
+done
+
 lp_init_root_owner
 
-label=$(printf '%s,' "${LP_SECTIONS[@]}")
+label=$(printf '%s,' "${LP_LABELS[@]}")
 label=${label%,}
 
 lp_diag "linproo $LP_VERSION scanning root $(lp_resolve_root)"

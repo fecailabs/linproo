@@ -37,7 +37,7 @@ lp_sev_rank() {
 }
 
 lp_init_root_owner() {
-	LP_ROOT_OWNER=$(stat -c '%U' "$(lp_resolve_root)" 2>/dev/null || printf 'root')
+	LP_ROOT_OWNER=$(stat -L -c '%U' "$(lp_resolve_root)" 2>/dev/null || printf 'root')
 }
 
 lp_root_owner() {
@@ -45,20 +45,20 @@ lp_root_owner() {
 }
 
 lp_owner_of() {
-	stat -c '%U' "$1" 2>/dev/null || printf 'unknown'
+	stat -L -c '%U' "$1" 2>/dev/null || printf 'unknown'
 }
 
 lp_group_of() {
-	stat -c '%G' "$1" 2>/dev/null || printf 'unknown'
+	stat -L -c '%G' "$1" 2>/dev/null || printf 'unknown'
 }
 
 lp_mode_of() {
-	stat -c '%a (%A)' "$1" 2>/dev/null || printf 'unknown'
+	stat -L -c '%a (%A)' "$1" 2>/dev/null || printf 'unknown'
 }
 
 lp_worldwritable() {
 	local mode last
-	mode=$(stat -c '%a' "$1" 2>/dev/null) || return 1
+	mode=$(stat -L -c '%a' "$1" 2>/dev/null) || return 1
 	last=${mode: -1}
 	case $last in
 		2|3|6|7) return 0 ;;
